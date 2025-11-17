@@ -138,6 +138,9 @@
         const tg = window.Telegram.WebApp;
         tg.expand();
         
+        // URL вашего API сервера
+        const API_URL = 'http://localhost:5000/api';
+        
         let currentStep = 1;
         
         function showStep(step) {
@@ -146,7 +149,7 @@
             currentStep = step;
         }
         
-        function sendCode() {
+        async function sendCode() {
             const phone = document.getElementById('phone').value.trim();
             
             if (!phone) {
@@ -154,14 +157,31 @@
                 return;
             }
             
-            // Отправляем данные боту
-            tg.sendData('send_code|' + phone);
-            
-            // Переходим к следующему шагу
-            showStep(2);
+            try {
+                const response = await fetch(`${API_URL}/send_code`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        initData: tg.initData,
+                        phone: phone
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    showStep(2);
+                } else {
+                    tg.showAlert('Ошибка: ' + data.error);
+                }
+            } catch (error) {
+                tg.showAlert('Ошибка соединения: ' + error.message);
+            }
         }
         
-        function verifyCode() {
+        async function verifyCode() {
             const code = document.getElementById('code').value.trim();
             
             if (!code) {
@@ -169,11 +189,38 @@
                 return;
             }
             
-            // Отправляем данные боту
-            tg.sendData('verify_code|' + code);
+            try {
+                const response = await fetch(`${API_URL}/verify_code`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        initData: tg.initData,
+                        code: code
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    if (data.need_2fa) {
+                        showStep(3);
+                    } else if (data.verified) {
+                        showStep(4);
+                        setTimeout(() => {
+                            tg.close();
+                        }, 2000);
+                    }
+                } else {
+                    tg.showAlert('Ошибка: ' + data.error);
+                }
+            } catch (error) {
+                tg.showAlert('Ошибка соединения: ' + error.message);
+            }
         }
         
-        function verify2FA() {
+        async function verify2FA() {
             const password = document.getElementById('password').value.trim();
             
             if (!password) {
@@ -181,27 +228,32 @@
                 return;
             }
             
-            // Отправляем данные боту
-            tg.sendData('verify_2fa|' + password);
+            try {
+                const response = await fetch(`${API_URL}/verify_2fa`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        initData: tg.initData,
+                        password: password
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (data.success && data.verified) {
+                    showStep(4);
+                    setTimeout(() => {
+                        tg.close();
+                    }, 2000);
+                } else {
+                    tg.showAlert('Ошибка: ' + data.error);
+                }
+            } catch (error) {
+                tg.showAlert('Ошибка соединения: ' + error.message);
+            }
         }
-        
-        // Слушаем события от бота
-        tg.onEvent('web_app_data_sent', function() {
-            // Данные отправлены
-        });
-        
-        // Функция для перехода к шагу 2FA (вызывается из бота)
-        window.showStep3 = function() {
-            showStep(3);
-        };
-        
-        // Функция для показа успеха (вызывается из бота)
-        window.showSuccess = function() {
-            showStep(4);
-            setTimeout(() => {
-                tg.close();
-            }, 2000);
-        };
     </script>
 </body>
 </html>
